@@ -1,0 +1,26 @@
+# W06 D4 — Model routing config
+# Declarative routing policy: a cheap classifier labels each task's difficulty tier,
+# then this map sends it to the cheapest model that can handle that tier.
+
+router:
+  # The classifier model — must be cheap; it runs on EVERY task.
+  model: claude-haiku-4-5-20251001
+  # Structured output guarantees the decision is machine-readable (tier + reason).
+  structured: true
+
+# tier -> execution model. Add tiers/models here to change policy without touching code.
+routes:
+  simple: claude-haiku-4-5-20251001   # classify / extract / single-step  (~80% of prod traffic)
+  hard:   claude-sonnet-4-6           # multi-step reasoning / multi-hop logic
+
+# Pricing ($/MTok) used for the cost accounting in the harness.
+pricing:
+  claude-haiku-4-5-20251001: { in: 1.0, out: 5.0 }
+  claude-sonnet-4-6:         { in: 3.0, out: 15.0 }
+
+# Structured-output schemas are defined in harness.py (ROUTER_SCHEMA, ANSWER_SCHEMA);
+# the classifier and every executor emit output via output_config.format so downstream
+# code never has to defensively parse free-form text.
+policy_notes:
+  - "Misroute cost: easy->Sonnet wastes money; hard->Haiku loses accuracy. Router accuracy is the lever."
+  - "Fallback: if router is uncertain, prefer 'hard' (Sonnet) only when the accuracy cost of a Haiku miss outweighs the 3x price."

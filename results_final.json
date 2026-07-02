@@ -1,0 +1,48 @@
+{
+  "_note": "Authoritative W06D4 results — model routing (3-way) + structured outputs, across TWO datasets. Haiku 4.5 (router+simple) / Sonnet 4.6 (hard). Structured outputs native (output_config.format).",
+  "config": {
+    "router_model": "claude-haiku-4-5-20251001",
+    "route_hard": "claude-sonnet-4-6",
+    "pricing_per_mtok": {"haiku": {"in": 1.0, "out": 5.0}, "sonnet": {"in": 3.0, "out": 15.0}}
+  },
+  "routing": {
+    "mixed_v1": {
+      "n": 24, "router_accuracy": 0.96, "distribution": {"haiku": 17, "sonnet": 7},
+      "all_haiku":  {"accuracy": 0.83, "cost_usd": 0.00864},
+      "routed":     {"accuracy": 0.83, "cost_usd": 0.02578},
+      "all_sonnet": {"accuracy": 0.79, "cost_usd": 0.02498},
+      "finding": "No gap: hard=3-4 step math is hard for BOTH. Sonnet slightly WORSE (missed a classify). Routing = Haiku accuracy at 3x cost. all-Haiku won on both axes."
+    },
+    "capability_gap": {
+      "n": 16, "router_accuracy": 0.81, "distribution": {"haiku": 11, "sonnet": 5},
+      "all_haiku":  {"accuracy": 0.8125, "cost_usd": 0.005763},
+      "routed":     {"accuracy": 0.875,  "cost_usd": 0.017269, "router_overhead_usd": 0.007833, "exec_usd": 0.009436},
+      "all_sonnet": {"accuracy": 0.875,  "cost_usd": 0.016752},
+      "gap_task": "ct1 (no-letter-e constraint): Haiku FAIL, Sonnet PASS -- the ONLY task separating them.",
+      "finding": "Gap is 1 task/16 (81%->88%), only in precise constraint-following. 5-step math was hard-for-both or easy-for-both, not a clean gap. Routing recovered Sonnet accuracy (88%) and exec was 44% cheaper than all-Sonnet, but router overhead (45% of routed cost) made routing 3% MORE expensive overall."
+    }
+  },
+  "routing_economics": {
+    "exec_saving_vs_sonnet_pct": 43.7,
+    "router_overhead_share_of_routed_pct": 45.4,
+    "rule": "Routing pays only when per-task cost >> router overhead (~$0.0005/task Haiku classify). On tiny classify/extract tasks the classifier tax dominates -> routing loses despite cheaper execution. Flips on expensive tasks (long context, big outputs).",
+    "router_weakness": "Router under-rates constraint-following difficulty (labeled ct2/ct3/ct4 'simple'); only caught ct1. Router accuracy 81% on the gap dataset."
+  },
+  "structured_outputs": {
+    "capability_gap": {
+      "n": 16, "model": "claude-haiku-4-5-20251001",
+      "naive_strict_violation_rate": 0.8125,
+      "naive_lenient_violation_rate": 0.125,
+      "native_violation_rate": 0.0,
+      "mechanism": "Haiku wraps most answers in ```json fences -> plain json.loads fails 81%. Two lenient failures: ct4 output a BARE array (obeyed task over wrapper schema), ct1 truncated/malformed. Native constrained decoding = 0 violations, all stop_reason end_turn.",
+      "caveat": "Structured guarantees valid SCHEMA, not correct ANSWER (rs2 clean JSON but rs1/rs4 wrong-but-valid)."
+    },
+    "mixed_v1": {"naive_strict_violation_rate": 0.79, "native_violation_rate": 0.0}
+  },
+  "takeaways": [
+    "Routing ACCURACY works (routed 88% = Sonnet, vs Haiku 81%) but ECONOMICS need task cost >> router overhead.",
+    "Haiku 4.5 vs Sonnet 4.6 gap on gradeable tasks is SMALL and NARROW (precise instruction adherence), not multi-step math. Validate the gap on YOUR workload before routing.",
+    "Structured outputs are the unambiguous D4 win: 0% vs 81% naive strict violations.",
+    "Ties the week: route cheap (only when it pays) -> cache stable (D3) -> externalize state (D2)."
+  ]
+}
